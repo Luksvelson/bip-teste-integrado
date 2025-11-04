@@ -1,0 +1,80 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:16-alpine
+    container_name: beneficios-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: beneficios_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/1-schema.sql
+      - ./db/seed.sql:/docker-entrypoint-initdb.d/2-seed.sql
+    networks:
+      - beneficios-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # WildFly Application Server (para o módulo EJB)
+  wildfly:
+    image: quay.io/wildfly/wildfly:27.0.1.Final-jdk17
+    container_name: beneficios-wildfly
+    restart: unless-stopped
+    environment:
+      # Configurações do WildFly
+      WILDFLY_USER: admin
+      WILDFLY_PASS: admin
+    ports:
+      - "8080:8080"   # HTTP
+      - "9990:9990"   # Admin Console
+    volumes:
+      - ./modules/jakarta:/opt/jboss/wildfly/modules/jakarta/api/main
+      - ./modules/org/postgresql:/opt/jboss/wildfly/modules/org/postgresql/main
+      - ./deployments:/opt/jboss/wildfly/standalone/deployments
+    networks:
+      - beneficios-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: >
+      /opt/jboss/wildfly/bin/standalone.sh
+      -b 0.0.0.0
+      -bmanagement 0.0.0.0
+
+  # pgAdmin (Interface Web para PostgreSQL) - OPCIONAL
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: beneficios-pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@admin.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_CONFIG_SERVER_MODE: 'False'
+    ports:
+      - "5050:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    networks:
+      - beneficios-network
+    depends_on:
+      - postgres
+
+volumes:
+  postgres_data:
+    driver: local
+  pgadmin_data:
+    driver: local
+
+networks:
+  beneficios-network:
+    driver: bridge

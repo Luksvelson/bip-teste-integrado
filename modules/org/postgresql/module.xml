@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<module name="org.postgresql" xmlns="urn:jboss:module:1.9">
+    <resources>
+        <resource-root path="postgresql-42.7.8.jar"/>
+    </resources>
+    <dependencies>
+        <module name="jakarta.api"/>
+        <module name="jakarta.transaction.api"/>
+    </dependencies>
+</module>
